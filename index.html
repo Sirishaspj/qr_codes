@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Data Display</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; margin: 40px; background-color: #f0f2f5; color: #333; }
+        .container { background-color: #fff; padding: 30px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); max-width: 600px; margin: auto; }
+        h1 { color: #1c1e21; }
+        .data-item { margin-bottom: 10px; font-size: 1.1em; }
+        .label { font-weight: bold; color: #606770; }
+        .loader { border: 8px solid #f3f3f3; border-radius: 50%; border-top: 8px solid #3498db; width: 60px; height: 60px; animation: spin 2s linear infinite; margin: 50px auto; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <div class="container" id="data-container">
+        <h1>Loading Data...</h1>
+        <div class="loader"></div>
+    </div>
+
+    <script>
+        // IMPORTANT: This is the link to your Google Sheet, modified for CSV export.
+        const googleSheetUrl = 'https://docs.google.com/spreadsheets/d/1PSTLtL79bcT_HDlSwaId009ZtK77r2kUjBiKxt6csYY/export?format=csv';
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            const container = document.getElementById('data-container');
+            const params = new URLSearchParams(window.location.search);
+            const id = params.get('id');
+
+            if (!id) {
+                container.innerHTML = '<h1>Error</h1><p>No ID was provided in the URL.</p>';
+                return;
+            }
+
+            try {
+                const response = await fetch(googleSheetUrl);
+                if (!response.ok) throw new Error('Network response was not ok');
+                const csvText = await response.text();
+                
+                // Simple CSV parsing
+                const rows = csvText.split('\n').map(row => row.split(','));
+                const headers = rows[0].map(header => header.trim());
+                const idColumnIndex = headers.indexOf('ID');
+
+                if (idColumnIndex === -1) {
+                    throw new Error('The spreadsheet must have an `ID` column.');
+                }
+
+                let foundRow = null;
+                for (let i = 1; i < rows.length; i++) {
+                    const row = rows[i].map(cell => cell.trim());
+                    if (row[idColumnIndex] === id) {
+                        foundRow = row;
+                        break;
+                    }
+                }
+
+                if (foundRow) {
+                    let htmlContent = '<h1>Details</h1>';
+                    headers.forEach((header, index) => {
+                        htmlContent += `<div class="data-item"><span class="label">${header}:</span> ${foundRow[index]}</div>`;
+                    });
+                    container.innerHTML = htmlContent;
+                } else {
+                    container.innerHTML = `<h1>Error</h1><p>No data found for ID: ${id}</p>`;
+                }
+
+            } catch (error) {
+                console.error('Error fetching or parsing data:', error);
+                container.innerHTML = `<h1>Error</h1><p>Could not load data from the spreadsheet. ${error.message}</p>`;
+            }
+        });
+    </script>
+</body>
+</html>
